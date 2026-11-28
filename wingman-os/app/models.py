@@ -88,3 +88,4 @@ class HealthResponse(BaseModel):
     service: str
     component: str
     version: str
+    data_source: str = "sample"

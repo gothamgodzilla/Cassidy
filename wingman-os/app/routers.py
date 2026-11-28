@@ -16,7 +16,10 @@
 
 """FastAPI routers for health, featured mix, and vote casting."""
 
-from fastapi import APIRouter, Depends, status
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, Request, status
+from fastapi.responses import FileResponse
 
 from app import __version__
 from app.catalog import GOLDEN_HOUR_MIX
@@ -25,15 +28,23 @@ from app.models import HealthResponse, VoteRequest, VoteResponse
 
 health_router = APIRouter(tags=["health"])
 vote_router = APIRouter(tags=["live-mix-voting"])
+PUBLIC_INDEX = Path(__file__).resolve().parent.parent / "public" / "index.html"
+
+
+@health_router.get("/", include_in_schema=False)
+async def index() -> FileResponse:
+    return FileResponse(PUBLIC_INDEX)
 
 
 @health_router.get("/api/v1/health", response_model=HealthResponse)
-async def health() -> HealthResponse:
+async def health(request: Request) -> HealthResponse:
+    data_source = getattr(request.app.state, "data_source", "sample")
     return HealthResponse(
         status="ok",
         service="wingman-os-core",
         component="live-mix-voting",
         version=__version__,
+        data_source=data_source,
     )
 
 

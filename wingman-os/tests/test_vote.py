@@ -31,6 +31,16 @@ def test_health_check(client):
     assert body["status"] == "ok"
     assert body["service"] == "wingman-os-core"
     assert body["component"] == "live-mix-voting"
+    assert body["data_source"] in {"sample", "supabase"}
+
+
+def test_home_page_includes_mascot_premier(client):
+    response = client.get("/")
+    assert response.status_code == 200
+    html = response.text
+    assert "Golden Hour" in html
+    assert "mangasm.mascot" in html
+    assert "/api/v1/swarm/audio/vote" in html
 
 
 def test_featured_mix_includes_mascot_premier(client):

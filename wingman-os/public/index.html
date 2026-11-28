@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Mangasm+ Live Mix Voting</title>
+  <style>
+    :root {
+      --bg: #0b0612;
+      --card: #17101f;
+      --gold: #e8c36a;
+      --text: #f6efe4;
+      --muted: #b9a48c;
+      --line: #3a2a1c;
+      --ok: #7dcea0;
+      --bad: #e07a7a;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(1200px 600px at 10% -10%, #5a2a12 0%, transparent 55%),
+        radial-gradient(900px 500px at 110% 10%, #3a1848 0%, transparent 50%),
+        var(--bg);
+    }
+    main {
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 32px 20px 64px;
+    }
+    .kicker { color: var(--gold); letter-spacing: 0.16em; text-transform: uppercase; font-size: 12px; }
+    h1 { font-size: clamp(28px, 5vw, 42px); margin: 8px 0 12px; line-height: 1.15; }
+    .card {
+      background: color-mix(in srgb, var(--card) 86%, transparent);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 22px;
+      margin-top: 18px;
+      backdrop-filter: blur(10px);
+    }
+    a { color: var(--gold); }
+    label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+    input {
+      width: 100%;
+      margin-bottom: 12px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: #0f0a14;
+      color: var(--text);
+    }
+    button {
+      background: var(--gold);
+      color: #1a1208;
+      border: 0;
+      border-radius: 999px;
+      padding: 12px 20px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .status { margin-top: 12px; min-height: 1.4em; }
+    .ok { color: var(--ok); }
+    .bad { color: var(--bad); }
+    ol { padding-left: 20px; }
+    li { margin: 8px 0; }
+    .sample { color: var(--gold); font-size: 13px; }
+  </style>
+</head>
+<body>
+  <main>
+    <p class="kicker">mangasm.mascot · episode premier</p>
+    <h1>Golden Hour Live Mix Voting</h1>
+    <p>Friday &amp; Saturday SoundCloud sessions. DJ: MATRYXX &amp; BERKO. All welcome at <a href="https://mangasm.app">mangasm.app</a>.</p>
+    <p id="data-source" class="sample"></p>
+
+    <section class="card" id="featured"></section>
+
+    <section class="card">
+      <h2>Cast a Mangasm+ vote</h2>
+      <form id="vote-form">
+        <label for="user_id">user_id</label>
+        <input id="user_id" name="user_id" value="plus-user" autocomplete="off" />
+        <label for="mix_id">mix_id</label>
+        <input id="mix_id" name="mix_id" value="golden-hour-progressive-house-berko" autocomplete="off" />
+        <button type="submit">Vote</button>
+      </form>
+      <p class="status" id="vote-status"></p>
+    </section>
+
+    <section class="card">
+      <h2>Queue rankings</h2>
+      <ol id="rankings"><li>Vote to load the live queue.</li></ol>
+    </section>
+  </main>
+  <script>
+    const featuredEl = document.getElementById("featured");
+    const rankingsEl = document.getElementById("rankings");
+    const statusEl = document.getElementById("vote-status");
+    const sourceEl = document.getElementById("data-source");
+
+    function renderRankings(rankings) {
+      if (!rankings || !rankings.length) return;
+      rankingsEl.innerHTML = rankings.map((row) =>
+        `<li><strong>${row.title}</strong> — ${row.vote_count} votes (${(row.djs || []).join(" & ")})</li>`
+      ).join("");
+    }
+
+    async function loadFeatured() {
+      const health = await fetch("/api/v1/health").then((r) => r.json());
+      sourceEl.textContent = health.data_source === "sample"
+        ? "Showing sample data until SUPABASE_URL and SUPABASE_KEY are bound."
+        : "Connected to Supabase live mix voting.";
+      const payload = await fetch("/api/v1/swarm/audio/featured").then((r) => r.json());
+      const mix = payload.featured;
+      featuredEl.innerHTML = `
+        <p class="kicker">${mix.subtitle}</p>
+        <h2>${mix.title}</h2>
+        <p>${mix.description}</p>
+        <p>DJ: ${mix.djs.join(" & ")} · ${mix.mascot.headline} · ${mix.mascot.welcome}</p>
+        <p>
+          <a href="${mix.links.spotify}">Spotify</a> ·
+          <a href="${mix.links.soundcloud}">SoundCloud</a> ·
+          <a href="${mix.links.instagram}">Instagram</a>
+        </p>
+      `;
+    }
+
+    document.getElementById("vote-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      statusEl.className = "status";
+      statusEl.textContent = "Sending vote…";
+      const body = {
+        user_id: document.getElementById("user_id").value,
+        mix_id: document.getElementById("mix_id").value,
+      };
+      const response = await fetch("/api/v1/swarm/audio/vote", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const payload = await response.json();
+      if (response.ok) {
+        statusEl.className = "status ok";
+        statusEl.textContent = `Vote recorded. Count is now ${payload.vote_count}.`;
+        renderRankings(payload.rankings);
+      } else {
+        statusEl.className = "status bad";
+        statusEl.textContent = payload.detail || "Vote failed";
+        if (payload.rankings) renderRankings(payload.rankings);
+      }
+    });
+
+    loadFeatured().catch((error) => {
+      sourceEl.textContent = "Could not load the featured mix.";
+      console.error(error);
+    });
+  </script>
+</body>
+</html>

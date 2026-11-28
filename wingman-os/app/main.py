@@ -33,18 +33,26 @@ from app.exceptions import (
 )
 from app.logging_config import configure_logging
 from app.routers import health_router, vote_router
-from app.services import SupabaseMixVotingGateway
+from app.sample_gateway import SampleMixVotingGateway
+from app.services import MixVotingGateway, SupabaseMixVotingGateway
 
 MEMBERSHIP_DETAIL = "M+ Membership Required"
+
+
+def _build_gateway(settings) -> MixVotingGateway:
+    if settings.has_supabase:
+        return SupabaseMixVotingGateway(settings)
+    return SampleMixVotingGateway()
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     settings = get_settings()
     configure_logging(settings.log_level)
-    gateway = SupabaseMixVotingGateway(settings)
+    gateway = _build_gateway(settings)
     set_engine(LiveMixVotingEngine(gateway))
     app.state.gateway = gateway
+    app.state.data_source = "supabase" if settings.has_supabase else "sample"
     try:
         yield
     finally:

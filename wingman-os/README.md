@@ -12,8 +12,8 @@ FastAPI automation that records Friday/Saturday live mix votes for Mangasm+ memb
 | --- | --- |
 | `user_id` | JSON body |
 | `mix_id` | JSON body |
-| `SUPABASE_URL` | environment |
-| `SUPABASE_KEY` | environment (service role; server-side only) |
+| `SUPABASE_URL` | environment (optional; sample data if unset) |
+| `SUPABASE_KEY` | environment (service role; server-side only; sample data if unset) |
 
 ## Flow
 
@@ -38,6 +38,8 @@ Featured mix: **Golden Hour Progressive House & Melodic Techno DJ Set** by MATRY
 Health check: `GET /api/v1/health`
 
 Featured catalog: `GET /api/v1/swarm/audio/featured`
+
+Voting booth UI: `GET /`
 
 ## Local run
 
